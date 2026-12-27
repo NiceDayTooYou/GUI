@@ -47,4 +47,5 @@ _static/
 .vscode/
 
 # ssh keys
-scripts/cpanel_ssh.shout/
+scripts/cpanel_ssh.sh
+out/

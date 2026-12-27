@@ -1,0 +1,120 @@
+name: Add CodePen effects
+on:
+  workflow_dispatch:
+  push:
+    branches: [codepen-effects]
+    paths: ['.github/workflows/add-effects.yml']
+permissions:
+  contents: write
+jobs:
+  effects:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: codepen-effects
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Write MatrixRain component
+        run: |
+          mkdir -p src/components
+          cat > src/components/MatrixRain.tsx <<'EOF'
+          import { useEffect, useRef } from 'react';
+
+          export default function MatrixRain() {
+            const canvasRef = useRef<HTMLCanvasElement>(null);
+            useEffect(() => {
+              if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+              const canvas = canvasRef.current;
+              if (!canvas) return;
+              const ctx = canvas.getContext('2d');
+              if (!ctx) return;
+              const chars = '01アイウエオカキクケコサシスセソタチツテトナニヌネノ';
+              const fontSize = 16;
+              let columns = 0;
+              let drops: number[] = [];
+              const resize = () => {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+                columns = Math.floor(canvas.width / fontSize);
+                drops = Array.from({ length: columns }, () => Math.floor(Math.random() * -50));
+              };
+              resize();
+              window.addEventListener('resize', resize);
+              let raf = 0;
+              let last = 0;
+              const draw = (time: number) => {
+                raf = requestAnimationFrame(draw);
+                if (time - last < 50) return;
+                last = time;
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#00ff41';
+                ctx.font = fontSize + 'px monospace';
+                for (let i = 0; i < columns; i++) {
+                  const ch = chars[Math.floor(Math.random() * chars.length)];
+                  ctx.fillText(ch, i * fontSize, drops[i] * fontSize);
+                  if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) drops[i] = 0;
+                  drops[i]++;
+                }
+              };
+              raf = requestAnimationFrame(draw);
+              return () => {
+                cancelAnimationFrame(raf);
+                window.removeEventListener('resize', resize);
+              };
+            }, []);
+            return (
+              <canvas
+                ref={canvasRef}
+                aria-hidden="true"
+                style={{
+                  position: 'fixed',
+                  inset: 0,
+                  zIndex: -1,
+                  opacity: 0.15,
+                  pointerEvents: 'none',
+                }}
+              />
+            );
+          }
+          EOF
+      - name: Patch css and page
+        run: |
+          python3 - <<'PY'
+          css = open('src/styles/global.css').read()
+          if 'crt-scanlines' not in css:
+              css += '''
+          /* crt-scanlines */
+          body::after {
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: 9998;
+            pointer-events: none;
+            opacity: 0.06;
+            background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.6) 0px, rgba(0, 0, 0, 0.6) 1px, transparent 1px, transparent 3px);
+          }
+          '''
+              open('src/styles/global.css', 'w').write(css)
+          s = open('src/pages/index.tsx').read()
+          if 'MatrixRain' not in s:
+              s = s.replace("import { GlassButton } from '../components/liquid-glass';", "import { GlassButton } from '../components/liquid-glass';\nimport MatrixRain from '../components/MatrixRain';")
+              s = s.replace('<Head>', '<MatrixRain />\n      <Head>', 1)
+              open('src/pages/index.tsx', 'w').write(s)
+          print('patched')
+          PY
+      - name: Install and build test
+        run: |
+          npm install --legacy-peer-deps
+          npm run export
+      - name: Commit back
+        run: |
+          rm -rf out
+          grep -qx 'out/' .gitignore || echo 'out/' >> .gitignore
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit -m "Add matrix rain and CRT scanlines" || echo "nothing to commit"
+          git push origin codepen-effects

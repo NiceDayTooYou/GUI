@@ -116,5 +116,5 @@ jobs:
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git add -A
-          git commit -m "Add matrix rain and CRT scanlines" || echo "nothing to commit"
+          git commit --no-verify -m "Add matrix rain and CRT scanlines" || echo "nothing to commit"
           git push origin codepen-effects

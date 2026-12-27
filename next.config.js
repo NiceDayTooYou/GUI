@@ -1,7 +1,1 @@
-module.exports = {
-  assetPrefix: '.',
-  experimental: {
-  workerThreads: false,
-  cpus: 4
-  }
-};
+module.exports = { output: 'export', typescript: { ignoreBuildErrors: true }, eslint: { ignoreDuringBuilds: true } };

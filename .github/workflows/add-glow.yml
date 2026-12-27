@@ -1,0 +1,114 @@
+name: Add Glow Cursor
+on:
+  workflow_dispatch:
+  push:
+    branches: [glow-cursor]
+    paths: ['.github/workflows/add-glow.yml']
+permissions:
+  contents: write
+jobs:
+  glow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: glow-cursor
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Write GlowCursor component
+        run: |
+          mkdir -p src/components
+          cat > src/components/GlowCursor.tsx <<'EOF'
+          import { useEffect, useRef } from 'react';
+
+          type Point = { x: number; y: number; t: number };
+
+          export default function GlowCursor() {
+            const canvasRef = useRef<HTMLCanvasElement>(null);
+            useEffect(() => {
+              if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+              if (window.matchMedia('(pointer: coarse)').matches) return;
+              const canvas = canvasRef.current;
+              if (!canvas) return;
+              const ctx = canvas.getContext('2d');
+              if (!ctx) return;
+              const resize = () => {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+              };
+              resize();
+              window.addEventListener('resize', resize);
+              let points: Point[] = [];
+              const onMove = (e: MouseEvent) => {
+                points.push({ x: e.clientX, y: e.clientY, t: performance.now() });
+              };
+              window.addEventListener('mousemove', onMove);
+              let raf = 0;
+              const draw = () => {
+                raf = requestAnimationFrame(draw);
+                const now = performance.now();
+                points = points.filter((p) => now - p.t < 600);
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                if (points.length < 2) return;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.shadowColor = '#22ff88';
+                ctx.shadowBlur = 18;
+                for (let i = 1; i < points.length; i++) {
+                  const p0 = points[i - 1];
+                  const p1 = points[i];
+                  const age = (now - p1.t) / 600;
+                  const alpha = Math.max(0, 1 - age);
+                  ctx.strokeStyle = 'rgba(34, 255, 136, ' + (alpha * 0.9).toFixed(3) + ')';
+                  ctx.lineWidth = 1 + alpha * 5;
+                  ctx.beginPath();
+                  ctx.moveTo(p0.x, p0.y);
+                  ctx.lineTo(p1.x, p1.y);
+                  ctx.stroke();
+                }
+              };
+              raf = requestAnimationFrame(draw);
+              return () => {
+                cancelAnimationFrame(raf);
+                window.removeEventListener('resize', resize);
+                window.removeEventListener('mousemove', onMove);
+              };
+            }, []);
+            return (
+              <canvas
+                ref={canvasRef}
+                aria-hidden="true"
+                style={{
+                  position: 'fixed',
+                  inset: 0,
+                  zIndex: 9999,
+                  pointerEvents: 'none',
+                }}
+              />
+            );
+          }
+          EOF
+      - name: Patch page
+        run: |
+          python3 - <<'PY'
+          s = open('src/pages/index.tsx').read()
+          if 'GlowCursor' not in s:
+              s = s.replace("import MatrixRain from '../components/MatrixRain';", "import MatrixRain from '../components/MatrixRain';\nimport GlowCursor from '../components/GlowCursor';")
+              s = s.replace('<MatrixRain />', '<MatrixRain />\n      <GlowCursor />', 1)
+              open('src/pages/index.tsx', 'w').write(s)
+          print('patched')
+          PY
+      - name: Install and build test
+        run: |
+          npm install --legacy-peer-deps
+          npm run export
+      - name: Commit back
+        run: |
+          rm -rf out
+          grep -qx 'out/' .gitignore || echo 'out/' >> .gitignore
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit --no-verify -m "Add green glow cursor trail" || echo "nothing to commit"
+          git push origin glow-cursor

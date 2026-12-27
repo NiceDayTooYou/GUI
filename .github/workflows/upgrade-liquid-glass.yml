@@ -1,0 +1,67 @@
+name: Upgrade and add Liquid Glass
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: liquid-glass
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Upgrade deps
+        run: |
+          npm install next@15 react@19 react-dom@19 @ui-sdk/core@0.1.0-beta.13 @ui-sdk/react@0.1.0-beta.13
+          npm install -D @types/react@19 @types/react-dom@19 tailwindcss@4 @tailwindcss/postcss typescript@5
+      - name: Copy liquid glass components
+        run: |
+          git clone --depth 1 https://github.com/bilalgursen/liquid-glass.git /tmp/lg
+          mkdir -p src/components
+          cp -r /tmp/lg/src/components/liquid-glass src/components/liquid-glass
+          ls src/components/liquid-glass
+      - name: Patch config and page
+        run: |
+          cat > next.config.js <<'EOF'
+          module.exports = { output: 'export' };
+          EOF
+          cat > postcss.config.js <<'EOF'
+          module.exports = { plugins: { '@tailwindcss/postcss': {} } };
+          EOF
+          python3 - <<'PY'
+          import json, re
+          # tsconfig alias @/ -> src/
+          t = json.load(open('tsconfig.json'))
+          t['compilerOptions']['baseUrl'] = '.'
+          t['compilerOptions']['paths'] = {'@/*': ['src/*']}
+          json.dump(t, open('tsconfig.json','w'), indent=2)
+          # global.css tailwind v4
+          css = open('src/styles/global.css').read()
+          css = css.replace('@tailwind base;\n@tailwind components;\n@tailwind utilities;', '@import "tailwindcss";')
+          open('src/styles/global.css','w').write(css)
+          # package.json export script
+          p = json.load(open('package.json'))
+          p['scripts']['export'] = 'next build'
+          p['scripts'].pop('preexport', None)
+          json.dump(p, open('package.json','w'), indent=2)
+          # index.tsx replace button with GlassButton
+          s = open('src/pages/index.tsx').read()
+          if 'GlassButton' not in s:
+              s = s.replace("import config from '../../config.json';", "import config from '../../config.json';\nimport { GlassButton } from '../components/liquid-glass';")
+              s = re.sub(r'<a href="https://why\.liyong\.online"><button className="action-btn1"><p style=\{\{ fontFamily: "sans-serif", fontSize: "18px" \}\}>热爱生活，知足常乐</p></button></a>',
+                         '<GlassButton asChild><a href="https://why.liyong.online" style={{ fontFamily: "sans-serif", fontSize: "18px" }}>热爱生活，知足常乐</a></GlassButton>', s)
+              open('src/pages/index.tsx','w').write(s)
+          print('patched')
+          PY
+      - name: Build test
+        run: npm run export
+      - name: Commit back
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit -m "Upgrade Next15 React19 Tailwind4 and add Liquid Glass button" || echo "nothing to commit"
+          git push origin liquid-glass

@@ -48,3 +48,4 @@ _static/
 
 # ssh keys
 scripts/cpanel_ssh.sh
+out/

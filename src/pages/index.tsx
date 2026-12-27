@@ -6,6 +6,7 @@ import { Input } from '../components/input';
 import { useShell } from '../utils/shellProvider';
 import { useTheme } from '../utils/themeProvider';
 import config from '../../config.json';
+import { GlassButton } from '../components/liquid-glass';
 
 interface IndexPageProps {
   inputRef: React.MutableRefObject<HTMLInputElement>;
@@ -49,7 +50,7 @@ const IndexPage: React.FC<IndexPageProps> = ({ inputRef }) => {
             <Input inputRef={inputRef} containerRef={containerRef} /></div>
 
           <div style={{ float: "left", width: "25%", textAlign: "right", alignContent: "right" }}>
-            <a href="https://why.liyong.online"><button className="action-btn1"><p style={{ fontFamily: "sans-serif", fontSize: "18px" }}>热爱生活，知足常乐</p></button></a>
+            <GlassButton asChild><a href="https://why.liyong.online" style={{ fontFamily: "sans-serif", fontSize: "18px" }}>热爱生活，知足常乐</a></GlassButton>
           </div>
           {/* <div style={{ float: "left", width: "25%", textAlign: "right" }}>
             <a href="https://why.liyong.online" ><button

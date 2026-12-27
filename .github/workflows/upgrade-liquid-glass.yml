@@ -18,8 +18,8 @@ jobs:
           node-version: 20
       - name: Upgrade deps
         run: |
-          npm install next@15 react@19 react-dom@19 @ui-sdk/core@0.1.0-beta.13 @ui-sdk/react@0.1.0-beta.13
-          npm install -D @types/react@19 @types/react-dom@19 tailwindcss@4 @tailwindcss/postcss typescript@5
+          npm install --legacy-peer-deps next@15 react@19 react-dom@19 @ui-sdk/core@0.1.0-beta.13 @ui-sdk/react@0.1.0-beta.13
+          npm install --legacy-peer-deps -D @types/react@19 @types/react-dom@19 tailwindcss@4 @tailwindcss/postcss typescript@5
       - name: Copy liquid glass components
         run: |
           git clone --depth 1 https://github.com/bilalgursen/liquid-glass.git /tmp/lg
